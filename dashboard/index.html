@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Switchyard · LLM Gateway</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%233987e5'/><path d='M6 22 L14 10 L26 10 M14 10 L26 22' stroke='white' stroke-width='3' fill='none' stroke-linecap='round'/></svg>">
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+<header>
+  <div class="brand">
+    <svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#3987e5"/><path d="M6 22 L14 10 L26 10 M14 10 L26 22" stroke="white" stroke-width="3" fill="none" stroke-linecap="round"/></svg>
+    <div>
+      <h1>Switchyard</h1>
+      <p>Adaptive, privacy-first LLM gateway</p>
+    </div>
+  </div>
+  <span class="live" id="live"><i></i><span>connecting…</span></span>
+  <div class="spacer"></div>
+  <span class="model-meta" id="simStatus"></span>
+  <button class="btn primary" id="simBtn">▶ Run demo traffic</button>
+  <button class="btn" id="resetBtn">Reset</button>
+  <a class="btn" href="/docs" target="_blank" rel="noopener" style="text-decoration:none">API docs</a>
+</header>
+
+<main>
+  <section class="kpis" id="kpis"></section>
+
+  <section class="card">
+    <div class="card-head">
+      <div>
+        <h2>Live yard</h2>
+        <p class="sub">Each dot is a request moving through the pipeline. Blue = in flight · green = released · aqua = cache hit · red = blocked or failed.</p>
+      </div>
+    </div>
+    <svg id="yard" viewBox="0 0 1200 250" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Live request pipeline"></svg>
+    <div class="ticker" id="ticker"></div>
+  </section>
+
+  <section class="grid-2">
+    <div class="card">
+      <h2>Spend vs. premium-only</h2>
+      <p class="sub">Running total of what Switchyard actually spent, next to what the same requests would cost if every one went to the most expensive model.</p>
+      <div class="legend" id="spendLegend"></div>
+      <div class="chart" id="spendChart"></div>
+    </div>
+    <div class="card">
+      <div class="card-head">
+        <div>
+          <h2>Models &amp; circuit breakers</h2>
+          <p class="sub">Requests answered per model. Use <b>Break</b> to make a model fail on purpose and watch traffic move to the others.</p>
+        </div>
+      </div>
+      <div class="models" id="models"></div>
+    </div>
+  </section>
+
+  <section class="grid-2 even">
+    <div class="card">
+      <h2>What the router has learned</h2>
+      <p class="sub">For each intent: how often each model's answer passed the judge (Beta-posterior mean). The router starts the cascade on the model with the best success-minus-cost score.</p>
+      <div class="legend" id="beliefLegend"></div>
+      <div class="beliefs chart" id="beliefs"></div>
+    </div>
+    <div class="card">
+      <h2>Virtual keys &amp; budgets</h2>
+      <p class="sub">At 80% of budget a key is moved to the cheapest models only; at 100% it is refused (HTTP 402).</p>
+      <div class="keys" id="keys"></div>
+      <h2 style="margin-top:18px">Traffic by intent</h2>
+      <p class="sub">Requests per intent and average escalations per request.</p>
+      <div class="chart" id="intentChart"></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-head">
+      <div>
+        <h2>Flight recorder</h2>
+        <p class="sub">Every request is recorded after PII redaction. Click a row to see its timeline, what the provider saw, the judge's verdicts, and to replay it on another model.</p>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Time</th><th>Key</th><th>Prompt (as the provider saw it)</th><th>Intent</th><th>Path</th><th>Cost</th><th>Saved</th><th>Latency</th><th>Status</th></tr></thead>
+        <tbody id="traces"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Playground</h2>
+    <p class="sub">Send your own request through the gateway. This is the same <code>/v1/chat/completions</code> endpoint any OpenAI SDK can call.</p>
+    <div class="play">
+      <div>
+        <div class="examples" id="examples"></div>
+        <textarea id="prompt" placeholder="Ask anything…">Draft a reply to priya.sharma@example.com confirming her refund to card 4111 1111 1111 1111.</textarea>
+        <div class="controls">
+          <label>Key <select id="keySel">
+            <option value="sk-sy-demo">Demo App</option>
+            <option value="sk-sy-student">Student Sandbox ($0.02)</option>
+            <option value="sk-bad">Invalid key</option>
+          </select></label>
+          <label>Route <select id="modelSel"></select></label>
+          <label><input type="checkbox" id="noCache"> bypass cache</label>
+          <div class="spacer"></div>
+          <button class="btn primary" id="sendBtn">Send</button>
+        </div>
+      </div>
+      <div>
+        <div class="answer" id="answer"><span class="model-meta">The response will appear here.</span></div>
+        <div class="meta" id="answerMeta"></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div class="drawer-bg" id="drawerBg"></div>
+<aside class="drawer" id="drawer" aria-label="Trace details"></aside>
+
+<script src="/static/app.js"></script>
+</body>
+</html>

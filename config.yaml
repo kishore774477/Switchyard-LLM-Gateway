@@ -1,0 +1,149 @@
+# ─────────────────────────────────────────────────────────────
+#  Switchyard — adaptive, privacy-first LLM gateway
+#  Every value here can be changed without touching code.
+# ─────────────────────────────────────────────────────────────
+
+server:
+  host: 127.0.0.1
+  port: 8080
+
+# Models are arranged on a "ladder" by tier (1 = cheapest).
+# The router learns, per intent, which rung to START on; the judge
+# decides whether to ESCALATE to the next rung.
+#
+# provider:  mock | openai_compat | anthropic
+# enabled:   true | false | auto   (auto = enabled only if api_key_env is set)
+# prices are USD per 1M tokens.
+models:
+  # ── Simulated models: always available, so the demo runs with zero API keys ──
+  - id: spark-mini
+    provider: mock
+    tier: 1
+    enabled: true
+    price_in: 0.15
+    price_out: 0.60
+    mock:
+      latency_ms: 250
+      skills: { chat: 0.92, summarize: 0.80, creative: 0.62, reasoning: 0.42, code: 0.35, math: 0.30 }
+
+  - id: atlas-pro
+    provider: mock
+    tier: 2
+    enabled: true
+    price_in: 2.00
+    price_out: 10.00
+    mock:
+      latency_ms: 650
+      skills: { chat: 0.96, summarize: 0.93, creative: 0.88, reasoning: 0.80, code: 0.78, math: 0.72 }
+
+  - id: titan-ultra
+    provider: mock
+    tier: 3
+    enabled: true
+    price_in: 6.00
+    price_out: 30.00
+    mock:
+      latency_ms: 1300
+      skills: { chat: 0.98, summarize: 0.98, creative: 0.96, reasoning: 0.97, code: 0.96, math: 0.97 }
+
+  # ── Real providers: switch on by exporting the key (see .env.example) ──
+  # When real models are enabled, set the mock ones above to `enabled: false`
+  # if you want only real traffic.
+  - id: groq/llama-3.1-8b-instant
+    provider: openai_compat
+    tier: 1
+    enabled: auto
+    base_url: https://api.groq.com/openai/v1
+    api_key_env: GROQ_API_KEY
+    upstream_model: llama-3.1-8b-instant
+    price_in: 0.05
+    price_out: 0.08
+
+  - id: claude-haiku-5-5
+    provider: anthropic
+    tier: 1
+    enabled: auto
+    api_key_env: ANTHROPIC_API_KEY
+    price_in: 0.10
+    price_out: 0.50
+
+  - id: claude-sonnet-5-5
+    provider: anthropic
+    tier: 2
+    enabled: auto
+    api_key_env: ANTHROPIC_API_KEY
+    server_fallbacks: true      # Anthropic-side refusal fallback
+    price_in: 2.00
+    price_out: 10.00
+
+  - id: claude-opus-5-5
+    provider: anthropic
+    tier: 3
+    enabled: auto
+    api_key_env: ANTHROPIC_API_KEY
+    server_fallbacks: true
+    price_in: 4.00
+    price_out: 20.00
+
+  - id: gemini-flash
+    provider: openai_compat
+    tier: 1
+    enabled: auto
+    base_url: https://generativelanguage.googleapis.com/v1beta/openai
+    api_key_env: GEMINI_API_KEY
+    upstream_model: gemini-2.5-flash   # edit if Google renames it
+    price_in: 0.30
+    price_out: 2.50
+
+  - id: ollama/llama3.2
+    provider: openai_compat
+    tier: 1
+    enabled: false               # set true if Ollama runs locally
+    base_url: http://localhost:11434/v1
+    upstream_model: llama3.2
+    price_in: 0
+    price_out: 0
+
+# Virtual API keys handed to your apps. Real provider keys never leave the gateway.
+keys:
+  - key: sk-sy-demo
+    name: Demo App
+    budget_usd: 5.00
+    rpm: 120
+  - key: sk-sy-student
+    name: Student Sandbox
+    budget_usd: 0.02          # tiny on purpose: shows budget degradation fast
+    rpm: 30
+    max_tier: 3
+
+auth:
+  required: true              # requests need "Authorization: Bearer <virtual key>"
+
+budget:
+  degrade_at: 0.8             # at 80% spend the key is pinned to tier-1 models
+  # at 100% requests are rejected with HTTP 402
+
+router:
+  default_strategy: adaptive  # adaptive | cascade | fixed
+  cost_weight: 0.35           # how much the bandit cares about price vs. success
+  judge_threshold: 0.62       # below this, the answer is escalated
+  max_escalations: 2
+
+cache:
+  enabled: true
+  similarity: 0.90            # cosine threshold for a semantic hit
+  max_entries: 1000
+  ttl_seconds: 3600
+
+firewall:
+  pii_redaction: true
+  injection_block_score: 0.8  # >= blocks the request
+  injection_flag_score: 0.4   # >= flags it in the trace
+
+resilience:
+  failure_threshold: 3        # consecutive failures that open a circuit
+  cooldown_seconds: 15
+  timeout_seconds: 60
+
+storage:
+  path: data/switchyard.db
